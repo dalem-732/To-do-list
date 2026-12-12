@@ -25,12 +25,15 @@ from app.auth import (
     find_user,
     guest_id_from_request,
     hash_password,
+    make_guest_token,
     set_guest_cookie,
     set_session_cookie,
     start_session,
     user_from_request,
+    uses_bearer,
     validate_login,
     validate_password,
+    wants_token,
 )
 from app.cleanup import maybe_run_cleanup, run_cleanup
 from app.crypto import decrypt_text, encrypt_text, validate_crypto_config
@@ -90,7 +93,10 @@ def _owner(request: Request, db: Session) -> tuple[User | None, uuid.UUID | None
     user = user_from_request(request, db)
     if user is not None:
         return user, None
-    return None, guest_id_from_request(request)
+    guest_id = guest_id_from_request(request)
+    if guest_id is None and uses_bearer(request):
+        raise HTTPException(status_code=401, detail="Токен недействителен.")
+    return None, guest_id
 
 
 def _owner_condition(user: User | None, guest_id: uuid.UUID | None):
@@ -149,6 +155,8 @@ def _claim_guest_tasks(db: Session, request: Request, user: User) -> None:
 
 
 def _remember_guest(response, request: Request, guest_id: uuid.UUID | None) -> None:
+    if wants_token(request):
+        return
     if guest_id is not None and guest_id_from_request(request) is None:
         set_guest_cookie(response, guest_id)
 
@@ -204,9 +212,11 @@ async def _read_title(request: Request) -> str:
         raise HTTPException(status_code=422, detail=message) from exc
 
 
-def _auth_response(db: Session, user: User, status_code: int = 200) -> JSONResponse:
+def _auth_response(request: Request, db: Session, user: User, status_code: int = 200) -> JSONResponse:
     token = start_session(db, user)
     db.commit()
+    if wants_token(request):
+        return JSONResponse({"login": display_login(user), "token": token}, status_code=status_code)
     response = JSONResponse({"login": display_login(user)}, status_code=status_code)
     set_session_cookie(response, token)
     return response
@@ -240,6 +250,12 @@ def auth_me(request: Request, db: DbSession):
     return {"login": display_login(user)}
 
 
+@app.post("/auth/guest")
+def guest_token(request: Request):
+    guest_id = guest_id_from_request(request) if uses_bearer(request) else None
+    return {"token": make_guest_token(guest_id or uuid.uuid4())}
+
+
 @app.post("/auth/register")
 async def register(request: Request, db: DbSession):
     login, password = await _read_credentials(request)
@@ -253,7 +269,7 @@ async def register(request: Request, db: DbSession):
         raise HTTPException(status_code=409, detail="Пользователь с таким логином уже существует.") from None
     _claim_guest_tasks(db, request, user)
     maybe_run_cleanup(db)
-    return _auth_response(db, user, status_code=201)
+    return _auth_response(request, db, user, status_code=201)
 
 
 @app.post("/auth/login")
@@ -265,7 +281,7 @@ async def login(request: Request, db: DbSession):
         raise HTTPException(status_code=401, detail="Неверный логин или пароль.")
     _claim_guest_tasks(db, request, user)
     maybe_run_cleanup(db)
-    return _auth_response(db, user)
+    return _auth_response(request, db, user)
 
 
 @app.post("/auth/logout")
