@@ -26,6 +26,7 @@
 - Каждая сессия хранится в таблице `user_sessions`: выход отзывает cookie на сервере, а "Выйти везде" завершает все сессии пользователя.
 - В production cookies автоматически получают флаг `Secure`, а ответы - заголовок `Strict-Transport-Security`.
 - Изменяющие запросы проверяются по `Origin` и Fetch Metadata.
+- Для нативных клиентов есть вход по токену: с заголовком `X-Auth-Mode: token` ответы `/auth/login` и `/auth/register` возвращают `token` вместо cookie, а `POST /auth/guest` выдаёт гостевой токен. Токен передаётся в `Authorization: Bearer <token>`, привязан к той же записи `user_sessions` и отзывается выходом и "Выйти везде". Запросы с Bearer не используют cookies, поэтому проверка `Origin` для них не нужна и пропускается. Браузерный поток с cookies и CSRF-проверкой не меняется.
 - Есть ограничение размера тела запроса, общий лимит частоты запросов и отдельный, более строгий лимит на вход и регистрацию.
 - IP клиента берётся из заголовков прокси только при `TRUST_PROXY_HEADERS=1` или при запуске на Railway, заголовки от клиента не учитываются.
 - Число задач у одного владельца ограничено, гостевые задачи старше срока жизни гостевой cookie удаляются автоматически.
@@ -148,6 +149,27 @@ pip-audit -r requirements.txt
 
 Для отката к версии приложения, которая не понимает новую схему, может потребоваться восстановление backup. Автоматического удаления колонок и данных нет.
 
+## Android (Kotlin/Compose)
+
+Нативное приложение лежит в `android/`: Kotlin, Jetpack Compose (Material 3), MVVM.
+
+- Сеть - Retrofit, OkHttp и kotlinx.serialization, адрес API - `https://todo-api.dalemdev.xyz`.
+- Токен сессии хранится в DataStore и отправляется в `Authorization: Bearer`.
+- Гостевой режим, регистрация, вход, выход и выход на всех устройствах. Гостевые задачи переходят в аккаунт при входе.
+- Room - офлайн-кэш задач: создание, изменение, отметка и удаление применяются сразу, а затем синхронизируются с API.
+- Ответ 401 -> для гостя выдаётся новый гостевой токен, для аккаунта - возврат на экран входа.
+- Application ID - `xyz.dalemdev.todolist`, название - "Список задач".
+
+Сборка debug APK (нужны JDK 17 и Android SDK с platform 35):
+
+```bash
+cd android
+echo "sdk.dir=$ANDROID_HOME" > local.properties
+./gradlew assembleDebug
+```
+
+APK появится в `android/app/build/outputs/apk/debug/app-debug.apk`.
+
 ## Структура
 
 - `app/main.py` - маршруты FastAPI и операции с задачами и аккаунтом.
@@ -163,3 +185,4 @@ pip-audit -r requirements.txt
 - `pyproject.toml` - настройки pytest и ruff.
 - `.github/` - CI и Dependabot.
 - `Dockerfile` - production-образ для деплоя.
+- `android/` - Android-клиент на Kotlin и Jetpack Compose.
