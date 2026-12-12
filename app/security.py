@@ -66,6 +66,11 @@ def client_ip(scope: Scope) -> str:
     return "unknown"
 
 
+def has_bearer(headers: dict[bytes, bytes]) -> bool:
+    scheme, _, value = headers.get(b"authorization", b"").partition(b" ")
+    return scheme.lower() == b"bearer" and bool(value.strip())
+
+
 def is_same_origin(headers: dict[bytes, bytes]) -> bool:
     if headers.get(b"sec-fetch-site", b"") == b"cross-site":
         return False
@@ -183,7 +188,8 @@ class OriginCheckMiddleware:
         if scope["type"] != "http" or scope.get("method", "GET").encode() not in _WRITE_METHODS:
             await self.app(scope, receive, send)
             return
-        if not is_same_origin(_headers(scope)):
+        headers = _headers(scope)
+        if not has_bearer(headers) and not is_same_origin(headers):
             await Response("forbidden", status_code=403)(scope, receive, send)
             return
         await self.app(scope, receive, send)
@@ -206,4 +212,6 @@ def security_headers(request: Request, response: Response) -> None:
 
 
 def wants_json(request: Request) -> bool:
+    if has_bearer({b"authorization": request.headers.get("authorization", "").encode("latin-1")}):
+        return True
     return "application/json" in request.headers.get("accept", "")
