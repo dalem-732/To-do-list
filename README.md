@@ -148,6 +148,27 @@ pip-audit -r requirements.txt
 
 Для отката к версии приложения, которая не понимает новую схему, может потребоваться восстановление backup. Автоматического удаления колонок и данных нет.
 
+## Android (Capacitor)
+
+Приложение для Android лежит в `capacitor/` и является обёрткой Capacitor вокруг работающей веб-версии: WebView загружает `https://todo-api.dalemdev.xyz`, поэтому интерфейс Windows 95, cookies и адаптивная вёрстка те же, что в браузере.
+
+- Application ID - `xyz.dalemdev.todolist`, название - "Список задач".
+- Адрес сайта задаётся в `capacitor/capacitor.config.json` (`server.url`).
+- Ориентация не зафиксирована: в портрете показывается мобильная вёрстка, в ландшафте - десктопная.
+
+Сборка debug APK (нужны Node.js, JDK 17 и Android SDK):
+
+```bash
+cd capacitor
+npm install
+npx cap sync android
+echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+cd android
+./gradlew assembleDebug
+```
+
+APK появится в `capacitor/android/app/build/outputs/apk/debug/app-debug.apk`.
+
 ## Структура
 
 - `app/main.py` - маршруты FastAPI и операции с задачами и аккаунтом.
@@ -163,3 +184,4 @@ pip-audit -r requirements.txt
 - `pyproject.toml` - настройки pytest и ruff.
 - `.github/` - CI и Dependabot.
 - `Dockerfile` - production-образ для деплоя.
+- `capacitor/` - обёртка Capacitor для Android.
