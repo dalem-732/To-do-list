@@ -1,0 +1,14 @@
+{
+  "appId": "xyz.dalemdev.todolist",
+  "appName": "Список задач",
+  "webDir": "www",
+  "backgroundColor": "#008080",
+  "server": {
+    "url": "https://todo-api.dalemdev.xyz",
+    "cleartext": false,
+    "allowNavigation": ["todo-api.dalemdev.xyz"]
+  },
+  "android": {
+    "backgroundColor": "#008080"
+  }
+}
