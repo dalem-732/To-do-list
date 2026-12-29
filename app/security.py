@@ -151,6 +151,8 @@ class BodyLimitMiddleware:
         size = 0
         while True:
             message: Message = await receive()
+            if message["type"] == "http.disconnect":
+                return
             if message["type"] != "http.request":
                 continue
             chunk = message.get("body", b"")
