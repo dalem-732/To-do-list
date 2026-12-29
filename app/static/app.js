@@ -43,6 +43,20 @@
     tipMode = null;
   }
 
+  var NETWORK_ERROR = "Нет соединения с сервером. Проверьте интернет и попробуйте ещё раз.";
+  var RATE_LIMIT_ERROR = "Слишком много запросов. Подождите немного и попробуйте снова.";
+  var SERVER_ERROR = "Сервер временно недоступен. Попробуйте позже.";
+
+  function statusMessage(status) {
+    if (status === 429) {
+      return RATE_LIMIT_ERROR;
+    }
+    if (status >= 500) {
+      return SERVER_ERROR;
+    }
+    return "";
+  }
+
   function showError(message) {
     if (!message) {
       errorBox.hidden = true;
@@ -63,6 +77,7 @@
   function reloadTasks() {
     return fetch("/tasks", { headers: { Accept: "application/json" } }).then(function (response) {
       if (!response.ok) {
+        showError(statusMessage(response.status) || "Не удалось загрузить задачи.");
         return null;
       }
       return response.json().then(function (tasks) {
@@ -73,7 +88,7 @@
         updateCount();
       });
     }).catch(function () {
-      showError("Не удалось загрузить задачи.");
+      showError(NETWORK_ERROR);
     });
   }
 
@@ -96,11 +111,15 @@
       });
     }).catch(function () {
       checkbox.checked = previous;
-      showError("Не удалось выполнить действие.");
+      showError(NETWORK_ERROR);
     });
   }
 
   function detailFrom(response) {
+    var known = statusMessage(response.status);
+    if (known) {
+      return Promise.resolve(known);
+    }
     return response.json().then(
       function (data) {
         return (data && data.detail) || "Не удалось выполнить действие.";
@@ -210,7 +229,7 @@
         titleInput.focus();
       });
     }).catch(function () {
-      showError("Не удалось выполнить действие.");
+      showError(NETWORK_ERROR);
     });
   });
 
@@ -248,7 +267,7 @@
           form.hidden = true;
         });
       }).catch(function () {
-        showError("Не удалось выполнить действие.");
+        showError(NETWORK_ERROR);
       });
       return;
     }
@@ -272,7 +291,7 @@
       form.closest(".task-item").remove();
       updateCount();
     }).catch(function () {
-      showError("Не удалось выполнить действие.");
+      showError(NETWORK_ERROR);
     });
   });
 
@@ -635,7 +654,7 @@
     event.preventDefault();
     authRequest("/auth/login", document.getElementById("login-name").value, document.getElementById("login-password").value).then(function (result) {
       if (!result.ok) {
-        showAccountError((result.data && result.data.detail) || "Неверный логин или пароль.");
+        showAccountError(statusMessage(result.status) || (result.data && result.data.detail) || "Неверный логин или пароль.");
         return;
       }
       currentLogin = result.data.login;
@@ -647,7 +666,7 @@
         showError(guestTasksLeftMessage(result.data));
       });
     }).catch(function () {
-      showAccountError("Не удалось выполнить действие.");
+      showAccountError(NETWORK_ERROR);
     });
   });
 
@@ -655,7 +674,7 @@
     event.preventDefault();
     authRequest("/auth/register", document.getElementById("register-name").value, document.getElementById("register-password").value).then(function (result) {
       if (!result.ok) {
-        showAccountError((result.data && result.data.detail) || "Не удалось зарегистрироваться.");
+        showAccountError(statusMessage(result.status) || (result.data && result.data.detail) || "Не удалось зарегистрироваться.");
         return;
       }
       currentLogin = result.data.login;
@@ -667,7 +686,7 @@
         showError(guestTasksLeftMessage(result.data));
       });
     }).catch(function () {
-      showAccountError("Не удалось выполнить действие.");
+      showAccountError(NETWORK_ERROR);
     });
   });
 
@@ -684,7 +703,7 @@
       resetWindows();
       reloadTasks();
     }).catch(function () {
-      showAccountError("Не удалось выполнить действие.");
+      showAccountError(NETWORK_ERROR);
     });
   }
 
