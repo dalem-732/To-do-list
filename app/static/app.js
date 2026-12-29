@@ -603,6 +603,14 @@
     });
   }
 
+  function guestTasksLeftMessage(data) {
+    var left = data && data.guest_tasks_left;
+    if (!left) {
+      return "";
+    }
+    return "Лимит задач: гостевые задачи не перенесены (" + left + " шт.). Они сохранены в этом браузере и будут видны после выхода.";
+  }
+
   profileButton.addEventListener("dblclick", function (event) {
     event.preventDefault();
     if (!accountModal.hidden) {
@@ -635,7 +643,9 @@
       loginForm.reset();
       closeAccount();
       resetWindows();
-      reloadTasks();
+      reloadTasks().then(function () {
+        showError(guestTasksLeftMessage(result.data));
+      });
     }).catch(function () {
       showAccountError("Не удалось выполнить действие.");
     });
@@ -653,7 +663,9 @@
       registerForm.reset();
       closeAccount();
       resetWindows();
-      reloadTasks();
+      reloadTasks().then(function () {
+        showError(guestTasksLeftMessage(result.data));
+      });
     }).catch(function () {
       showAccountError("Не удалось выполнить действие.");
     });
