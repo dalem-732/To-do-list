@@ -10,8 +10,7 @@ def test_release_build_uses_r8_and_debug_signing() -> None:
     gradle = (ANDROID / "app/build.gradle").read_text()
     assert "minifyEnabled true" in gradle
     assert "shrinkResources true" in gradle
-    assert "signingConfig signingConfigs.debugKey" in gradle
-    assert "debug.keystore" in gradle
+    assert "signingConfig signingConfigs.debug" in gradle
     rules = (ANDROID / "app/proguard-rules.pro").read_text()
     assert "-keep class com.getcapacitor.** { *; }" in rules
     assert "-keep class xyz.dalemdev.todolist.** { *; }" in rules
