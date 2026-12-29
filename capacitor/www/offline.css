@@ -1,0 +1,70 @@
+body {
+  background: #008080;
+  color: #000;
+  font-family: "Press Start 2P", sans-serif;
+  font-size: 16px;
+  line-height: 24px;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  text-rendering: optimizeSpeed;
+}
+
+button,
+.win-title {
+  font-family: "Press Start 2P", sans-serif;
+  font-size: 16px;
+  line-height: 24px;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  text-rendering: optimizeSpeed;
+}
+
+.screen {
+  width: min(720px, calc(100% - 28px));
+  margin: 18px auto 32px;
+}
+
+.win {
+  width: 100%;
+  box-sizing: border-box;
+  background: #c3c3c3;
+  border-top: 2px solid #fff;
+  border-left: 2px solid #fff;
+  border-right: 2px solid #000;
+  border-bottom: 2px solid #000;
+  box-shadow: inset -1px -1px #808080, inset 1px 1px #dfdfdf;
+  padding: 4px;
+}
+
+.win-title {
+  display: flex;
+  align-items: center;
+  margin: 2px 2px 0;
+  background: #00007f;
+  color: #fff;
+  font-weight: 400;
+  padding: 4px 8px 3px 8px;
+  user-select: none;
+}
+
+.win-title-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.win-body {
+  padding: 12px 8px 8px;
+}
+
+.offline-text {
+  margin: 0 0 16px;
+  overflow-wrap: break-word;
+}
+
+.offline-actions {
+  display: flex;
+  justify-content: flex-end;
+}

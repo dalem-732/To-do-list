@@ -6,7 +6,8 @@
   "server": {
     "url": "https://todo-api.dalemdev.xyz",
     "cleartext": false,
-    "allowNavigation": ["todo-api.dalemdev.xyz"]
+    "allowNavigation": ["todo-api.dalemdev.xyz"],
+    "errorPath": "offline.html"
   },
   "android": {
     "backgroundColor": "#008080"
