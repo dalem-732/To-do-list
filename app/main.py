@@ -2,7 +2,7 @@ import hashlib
 import os
 import uuid
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import cache
 from pathlib import Path
 from typing import Annotated
@@ -167,8 +167,8 @@ def _claim_guest_tasks(db: Session, request: Request, user: User) -> int:
     left = guest_tasks[free:]
     if left:
         kept_at = datetime.now(UTC)
-        for task in left:
-            task.created_at = kept_at
+        for offset, task in enumerate(left):
+            task.created_at = kept_at + timedelta(microseconds=offset)
     return len(left)
 
 

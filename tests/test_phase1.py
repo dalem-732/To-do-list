@@ -160,6 +160,11 @@ def test_guest_tasks_over_limit_stay_in_guest_session(client: TestClient, monkey
     client.post("/auth/logout")
     assert _titles(client) == ["Гость 1", "Гость 2"]
 
+    again = client.post("/auth/login", json={"login": "limit_user", "password": "secret-pass"})
+    assert again.json()["guest_tasks_left"] == 2
+    client.post("/auth/logout")
+    assert _titles(client) == ["Гость 1", "Гость 2"]
+
     with TestClient(app) as other:
         other.get("/")
         assert _titles(other) == []
