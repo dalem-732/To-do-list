@@ -2,6 +2,7 @@ import hashlib
 import os
 import uuid
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from functools import cache
 from pathlib import Path
 from typing import Annotated
@@ -72,7 +73,18 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="Список задач", lifespan=lifespan)
+def docs_enabled() -> bool:
+    return os.environ.get("APP_ENV", "").casefold() != "production"
+
+
+_docs = docs_enabled()
+app = FastAPI(
+    title="Список задач",
+    lifespan=lifespan,
+    docs_url="/docs" if _docs else None,
+    redoc_url="/redoc" if _docs else None,
+    openapi_url="/openapi.json" if _docs else None,
+)
 app.add_middleware(BodyLimitMiddleware)
 app.add_middleware(OriginCheckMiddleware)
 app.add_middleware(RateLimitMiddleware)
@@ -139,13 +151,25 @@ def _owned_task(db: Session, task_id: uuid.UUID, user: User | None, guest_id: uu
     raise HTTPException(status_code=404, detail="Задача не найдена.")
 
 
-def _claim_guest_tasks(db: Session, request: Request, user: User) -> None:
+def _claim_guest_tasks(db: Session, request: Request, user: User) -> int:
     guest_id = guest_id_from_request(request)
     if guest_id is None:
-        return
-    for task in db.scalars(select(Task).where(Task.guest_id == guest_id, Task.user_id.is_(None))).all():
+        return 0
+    guest_tasks = db.scalars(
+        select(Task)
+        .where(Task.guest_id == guest_id, Task.user_id.is_(None))
+        .order_by(Task.created_at.asc(), Task.id.asc())
+    ).all()
+    free = max(0, max_tasks_per_owner() - _count_tasks(db, user, None))
+    for task in guest_tasks[:free]:
         task.user_id = user.id
         task.guest_id = None
+    left = guest_tasks[free:]
+    if left:
+        kept_at = datetime.now(UTC)
+        for offset, task in enumerate(left):
+            task.created_at = kept_at + timedelta(microseconds=offset)
+    return len(left)
 
 
 def _remember_guest(response, request: Request, guest_id: uuid.UUID | None) -> None:
@@ -204,11 +228,23 @@ async def _read_title(request: Request) -> str:
         raise HTTPException(status_code=422, detail=message) from exc
 
 
-def _auth_response(db: Session, user: User, status_code: int = 200) -> JSONResponse:
+def _auth_response(
+    db: Session,
+    request: Request,
+    user: User,
+    guest_tasks_left: int,
+    status_code: int = 200,
+) -> JSONResponse:
     token = start_session(db, user)
     db.commit()
-    response = JSONResponse({"login": display_login(user)}, status_code=status_code)
+    payload: dict[str, object] = {"login": display_login(user)}
+    if guest_tasks_left:
+        payload["guest_tasks_left"] = guest_tasks_left
+    response = JSONResponse(payload, status_code=status_code)
     set_session_cookie(response, token)
+    guest_id = guest_id_from_request(request)
+    if guest_tasks_left and guest_id is not None:
+        set_guest_cookie(response, guest_id)
     return response
 
 
@@ -251,9 +287,9 @@ async def register(request: Request, db: DbSession):
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=409, detail="Пользователь с таким логином уже существует.") from None
-    _claim_guest_tasks(db, request, user)
+    left = _claim_guest_tasks(db, request, user)
     maybe_run_cleanup(db)
-    return _auth_response(db, user, status_code=201)
+    return _auth_response(db, request, user, left, status_code=201)
 
 
 @app.post("/auth/login")
@@ -263,9 +299,9 @@ async def login(request: Request, db: DbSession):
     stored = user.password_hash if user is not None else None
     if not check_password(password, stored) or user is None:
         raise HTTPException(status_code=401, detail="Неверный логин или пароль.")
-    _claim_guest_tasks(db, request, user)
+    left = _claim_guest_tasks(db, request, user)
     maybe_run_cleanup(db)
-    return _auth_response(db, user)
+    return _auth_response(db, request, user, left)
 
 
 @app.post("/auth/logout")
