@@ -28,27 +28,26 @@ def test_android_backup_is_disabled_and_version_bumped() -> None:
     assert 'versionName "1.0.1"' in gradle
 
 
-def test_offline_page_is_configured_and_styled() -> None:
+def test_offline_screen_is_native_and_styled() -> None:
     config = json.loads((CAPACITOR / "capacitor.config.json").read_text())
-    assert config["server"]["errorPath"] == "offline.html"
+    assert "errorPath" not in config["server"]
     assert config["server"]["url"] == "https://todo-api.dalemdev.xyz"
-    www = CAPACITOR / "www"
-    page = (www / "offline.html").read_text()
-    assert 'id="retry"' in page
-    assert "Повторить" in page
-    assert "vendor/95css/95css.min.css" in page
-    assert "vendor/press-start-2p/press-start-2p.css" in page
-    for asset in (
-        "offline.css",
-        "offline.js",
-        "vendor/95css/95css.min.css",
-        "vendor/press-start-2p/press-start-2p.css",
-        "vendor/press-start-2p/press-start-2p-cyrillic.woff2",
-    ):
-        assert (www / asset).is_file(), asset
-    script = (www / "offline.js").read_text()
-    assert "https://todo-api.dalemdev.xyz/" in script
-    assert "#008080" in (www / "offline.css").read_text()
+    assert not (CAPACITOR / "www/offline.html").exists()
+    main = CAPACITOR / "android/app/src/main"
+    layout = (main / "res/layout/offline_screen.xml").read_text()
+    assert 'android:id="@+id/offline_retry"' in layout
+    assert "Повторить" in layout
+    assert 'android:background="#008080"' in layout
+    assert 'android:background="#00007F"' in layout
+    assert (main / "res/font/press_start_2p.ttf").is_file()
+    activity = (main / "java/xyz/dalemdev/todolist/MainActivity.java").read_text()
+    assert "bridge.setWebViewClient(new OfflineAwareClient())" in activity
+    assert "request.isForMainFrame()" in activity
+    assert "registerDefaultNetworkCallback" in activity
+    assert "webView.loadUrl(url)" in activity
+    borders = (main / "java/xyz/dalemdev/todolist/Win95BorderDrawable.java").read_text()
+    for color in ("0xFFC3C3C3", "0xFFDFDFDF", "0xFF808080", "0xFFDEDEDE"):
+        assert color in borders
 
 
 def test_body_limit_stops_on_disconnect() -> None:
