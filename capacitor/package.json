@@ -1,0 +1,19 @@
+{
+  "name": "todo-list-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Capacitor wrapper for the todo-list web app",
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  },
+  "overrides": {
+    "tar": "^8.2.3",
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.31"
+  },
+  "scripts": {
+    "postinstall": "node scripts/tar-default-export.cjs"
+  }
+}

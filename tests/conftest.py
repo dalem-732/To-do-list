@@ -46,7 +46,9 @@ def client(database_url, monkeypatch) -> Iterator[TestClient]:
     monkeypatch.setenv("APP_ENV", "test")
     for name in _ISOLATED_ENV:
         monkeypatch.delenv(name, raising=False)
+    from app.login_limit import login_limiter
     from app.main import app
 
+    login_limiter.clear()
     with TestClient(app) as test_client:
         yield test_client

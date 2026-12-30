@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.crypto import decrypt_text, encrypt_text, login_lookup
 from app.models import User, UserSession
-from app.security import https_enabled
+from app.security import has_bearer, https_enabled
 
 LOGIN_RE = re.compile(r"^[\w]{3,32}$", re.UNICODE)
 SESSION_SECONDS = 14 * 24 * 60 * 60
@@ -116,6 +116,20 @@ def _unsign(token: str | None) -> dict | None:
     return payload
 
 
+def uses_bearer(request) -> bool:
+    return has_bearer({b"authorization": request.headers.get("authorization", "").encode("latin-1")})
+
+
+def wants_token(request) -> bool:
+    return uses_bearer(request) or request.headers.get("x-auth-mode", "").strip().casefold() == "token"
+
+
+def _credential(request, cookie_name: str) -> str | None:
+    if uses_bearer(request):
+        return request.headers.get("authorization", "").partition(" ")[2].strip()
+    return request.cookies.get(cookie_name)
+
+
 def _uuid_field(payload: dict, name: str) -> uuid.UUID | None:
     try:
         return uuid.UUID(str(payload[name]))
@@ -132,7 +146,7 @@ def start_session(db: Session, user: User) -> str:
 
 
 def _session_from_request(request, db: Session) -> tuple[User, uuid.UUID | None] | None:
-    payload = _unsign(request.cookies.get("session"))
+    payload = _unsign(_credential(request, "session"))
     if payload is None:
         return None
     user_id = _uuid_field(payload, "uid")
@@ -194,33 +208,21 @@ def read_guest(token: str | None) -> uuid.UUID | None:
     return _uuid_field(payload, "gid")
 
 
+def _cookie_options() -> dict[str, object]:
+    return {"httponly": True, "samesite": "lax", "secure": https_enabled(), "path": "/"}
+
+
 def set_session_cookie(response, token: str) -> None:
-    response.set_cookie(
-        "session",
-        token,
-        max_age=SESSION_SECONDS,
-        httponly=True,
-        samesite="lax",
-        secure=https_enabled(),
-        path="/",
-    )
+    response.set_cookie("session", token, max_age=SESSION_SECONDS, **_cookie_options())
 
 
 def clear_session_cookie(response) -> None:
-    response.delete_cookie("session", path="/", httponly=True, samesite="lax", secure=https_enabled())
+    response.delete_cookie("session", **_cookie_options())
 
 
 def guest_id_from_request(request) -> uuid.UUID | None:
-    return read_guest(request.cookies.get("guest"))
+    return read_guest(_credential(request, "guest"))
 
 
 def set_guest_cookie(response, guest_id: uuid.UUID) -> None:
-    response.set_cookie(
-        "guest",
-        make_guest_token(guest_id),
-        max_age=SESSION_SECONDS,
-        httponly=True,
-        samesite="lax",
-        secure=https_enabled(),
-        path="/",
-    )
+    response.set_cookie("guest", make_guest_token(guest_id), max_age=SESSION_SECONDS, **_cookie_options())
