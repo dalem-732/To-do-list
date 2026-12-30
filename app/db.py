@@ -52,6 +52,7 @@ def _run_migrations(engine: Engine) -> None:
     migrations = [
         ("001_current_schema", _migrate_current_schema),
         ("002_user_sessions", _migrate_user_sessions),
+        ("003_tasks_user_created_index", _migrate_tasks_user_created_index),
     ]
     with engine.begin() as connection:
         if engine.dialect.name == "postgresql":
@@ -107,6 +108,10 @@ def _migrate_user_sessions(connection: Connection) -> None:
     columns = {column["name"] for column in inspector.get_columns("users")}
     if "session_version" not in columns:
         connection.execute(text("ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0"))
+
+
+def _migrate_tasks_user_created_index(connection: Connection) -> None:
+    connection.execute(text("CREATE INDEX IF NOT EXISTS ix_tasks_user_id_created_at ON tasks (user_id, created_at)"))
 
 
 def _session_factory() -> sessionmaker[Session]:
