@@ -194,20 +194,16 @@ def read_guest(token: str | None) -> uuid.UUID | None:
     return _uuid_field(payload, "gid")
 
 
+def _cookie_options() -> dict[str, object]:
+    return {"httponly": True, "samesite": "lax", "secure": https_enabled(), "path": "/"}
+
+
 def set_session_cookie(response, token: str) -> None:
-    response.set_cookie(
-        "session",
-        token,
-        max_age=SESSION_SECONDS,
-        httponly=True,
-        samesite="lax",
-        secure=https_enabled(),
-        path="/",
-    )
+    response.set_cookie("session", token, max_age=SESSION_SECONDS, **_cookie_options())
 
 
 def clear_session_cookie(response) -> None:
-    response.delete_cookie("session", path="/", httponly=True, samesite="lax", secure=https_enabled())
+    response.delete_cookie("session", **_cookie_options())
 
 
 def guest_id_from_request(request) -> uuid.UUID | None:
@@ -215,12 +211,4 @@ def guest_id_from_request(request) -> uuid.UUID | None:
 
 
 def set_guest_cookie(response, guest_id: uuid.UUID) -> None:
-    response.set_cookie(
-        "guest",
-        make_guest_token(guest_id),
-        max_age=SESSION_SECONDS,
-        httponly=True,
-        samesite="lax",
-        secure=https_enabled(),
-        path="/",
-    )
+    response.set_cookie("guest", make_guest_token(guest_id), max_age=SESSION_SECONDS, **_cookie_options())

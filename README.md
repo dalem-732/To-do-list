@@ -100,6 +100,13 @@ pytest -q
 
 Тесты используют отдельную временную SQLite-базу и не затрагивают PostgreSQL.
 
+Тесты интерфейса в `tests/frontend/` запускают headless Chrome через `puppeteer-core` и проверяют добавление, отметку, правку и удаление задач, регистрацию, выход и вход, а также сообщения об ошибках сети, 429 и 5xx. Нужен запущенный сервер на `http://127.0.0.1:8765`:
+
+```bash
+npm install --prefix /tmp/todo-e2e puppeteer-core@23
+NODE_PATH=/tmp/todo-e2e/node_modules node --test tests/frontend/frontend.test.cjs
+```
+
 Чтобы прогнать те же тесты на PostgreSQL, укажите отдельную пустую тестовую базу. Перед каждым тестом её схема `public` пересоздаётся, поэтому рабочую базу сюда указывать нельзя:
 
 ```bash
@@ -114,7 +121,7 @@ ruff format --check .
 pip-audit -r requirements.txt
 ```
 
-В GitHub Actions (`.github/workflows/ci.yml`) на каждый PR и push в `main` запускаются ruff, pip-audit и тесты на SQLite и PostgreSQL 17.
+В GitHub Actions (`.github/workflows/ci.yml`) на каждый PR и push в `main` запускаются ruff, pip-audit, тесты на SQLite и PostgreSQL 17, тесты интерфейса в headless Chrome, а также `npm audit` и сборка debug и release APK.
 
 ## Переменные окружения
 
@@ -157,7 +164,21 @@ pip-audit -r requirements.txt
 - Ориентация не зафиксирована: в портрете показывается мобильная вёрстка, в ландшафте - десктопная.
 - Резервное копирование данных приложения отключено (`android:allowBackup="false"`), поэтому cookie сессии не попадает в облачный бэкап и перенос на другое устройство.
 - Если сайт недоступен или нет сети, вместо стандартной ошибки WebView показывается нативный экран Android в стиле Windows 95 с кнопкой "Повторить" (`MainActivity`, `res/layout/offline_screen.xml`). Он появляется сразу при запуске без сети и при ошибке загрузки главной страницы. "Повторить" заново загружает сайт в том же WebView, а если сети всё ещё нет, экран остаётся. Когда сеть появляется снова, загрузка повторяется автоматически.
-- Версия Android-приложения - 1.0.1 (`versionCode` 2).
+- Версия Android-приложения - 1.0.2 (`versionCode` 3).
+- Release-сборка включает R8 (`minifyEnabled true` и `shrinkResources true`) и подписывается тем же debug-ключом, что и debug-сборка, поэтому обновление встаёт поверх установленного приложения. Правила `proguard-rules.pro` сохраняют классы Capacitor и `MainActivity`.
+- Уязвимые инструменты сборки Capacitor CLI обновлены через `overrides` в `capacitor/package.json`: `tar` 8, `glob` 14 и `minimatch` 11. Capacitor остаётся на версии 6. `tar` 7 и новее не экспортирует `default`, который использует CLI 6, поэтому `postinstall`-скрипт `capacitor/scripts/tar-default-export.cjs` добавляет этот экспорт. Для сборки нужен Node.js 22 или новее.
+
+Сборка release APK:
+
+```bash
+cd capacitor
+npm ci
+npx cap sync android
+cd android
+./gradlew assembleRelease
+```
+
+APK появится в `capacitor/android/app/build/outputs/apk/release/app-release.apk`.
 
 Сборка debug APK (нужны Node.js, JDK 17 и Android SDK):
 

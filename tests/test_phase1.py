@@ -24,8 +24,8 @@ def test_android_backup_is_disabled_and_version_bumped() -> None:
     assert 'android:allowBackup="false"' in manifest
     assert 'android:allowBackup="true"' not in manifest
     gradle = (CAPACITOR / "android/app/build.gradle").read_text()
-    assert "versionCode 2" in gradle
-    assert 'versionName "1.0.1"' in gradle
+    assert "versionCode 3" in gradle
+    assert 'versionName "1.0.2"' in gradle
 
 
 def test_offline_screen_is_native_and_styled() -> None:
