@@ -45,7 +45,7 @@ def test_cookie_helpers_share_options() -> None:
 
 
 def test_frontend_distinguishes_error_kinds() -> None:
-    script = (ROOT / "app/static/app.js").read_text()
+    script = "".join(p.read_text() for p in sorted((ROOT / "app/static").rglob("*.js")))
     assert "status === 429" in script
     assert "status >= 500" in script
     assert "NETWORK_ERROR" in script
