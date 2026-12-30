@@ -251,6 +251,6 @@ def test_register_respects_limit_for_guest_tasks(client: TestClient, monkeypatch
 
 
 def test_frontend_shows_left_guest_tasks() -> None:
-    script = (ROOT / "app/static/app.js").read_text()
+    script = "".join(p.read_text() for p in sorted((ROOT / "app/static").rglob("*.js")))
     assert "guest_tasks_left" in script
     assert script.count("guestTasksLeftMessage(result.data)") == 2
