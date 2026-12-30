@@ -1,3 +1,4 @@
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -15,10 +16,13 @@ from app.auth import (
     find_user,
     guest_id_from_request,
     hash_password,
+    make_guest_token,
     set_guest_cookie,
     set_session_cookie,
     start_session,
     user_from_request,
+    uses_bearer,
+    wants_token,
 )
 from app.cleanup import maybe_run_cleanup
 from app.db import get_session
@@ -43,12 +47,21 @@ def _auth_response(
     payload: dict[str, object] = {"login": display_login(user)}
     if guest_tasks_left:
         payload["guest_tasks_left"] = guest_tasks_left
+    if wants_token(request):
+        payload["token"] = token
+        return JSONResponse(payload, status_code=status_code)
     response = JSONResponse(payload, status_code=status_code)
     set_session_cookie(response, token)
     guest_id = guest_id_from_request(request)
     if guest_tasks_left and guest_id is not None:
         set_guest_cookie(response, guest_id)
     return response
+
+
+@router.post("/auth/guest")
+def guest_token(request: Request):
+    guest_id = guest_id_from_request(request) if uses_bearer(request) else None
+    return {"token": make_guest_token(guest_id or uuid.uuid4())}
 
 
 @router.get("/auth/me")

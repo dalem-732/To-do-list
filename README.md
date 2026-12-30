@@ -22,10 +22,10 @@
 - Пароли хешируются `scrypt` с индивидуальной солью.
 - Логины для отображения и названия задач шифруются AES-256-GCM.
 - Для поиска логина хранится HMAC-SHA256, а не открытый текст.
-- Сессии и гостевой идентификатор подписаны HMAC и лежат в `HttpOnly`, `SameSite=Lax` cookies.
+- Сессии и гостевой идентификатор подписаны HMAC. В браузере и Capacitor они лежат в `HttpOnly`, `SameSite=Lax` cookies. Нативное Android-приложение получает тот же токен в JSON (`token`) и передаёт его в заголовке `Authorization: Bearer ...` вместе с `X-Auth-Mode: token`.
 - Каждая сессия хранится в таблице `user_sessions`: выход отзывает cookie на сервере, а "Выйти везде" завершает все сессии пользователя.
 - В production cookies автоматически получают флаг `Secure`, а ответы - заголовок `Strict-Transport-Security`.
-- Изменяющие запросы проверяются по `Origin` и Fetch Metadata.
+- Изменяющие запросы проверяются по `Origin` и Fetch Metadata. Запросы с заголовком `Authorization: Bearer` не требуют совпадения Origin, чтобы мобильный клиент работал без cookie.
 - Есть ограничение размера тела запроса, общий лимит частоты запросов и отдельный, более строгий лимит на вход и регистрацию.
 - IP клиента берётся из заголовков прокси только при `TRUST_PROXY_HEADERS=1` или при запуске на Railway, заголовки от клиента не учитываются.
 - Число задач у одного владельца ограничено, гостевые задачи старше срока жизни гостевой cookie удаляются автоматически.
@@ -121,7 +121,7 @@ ruff format --check .
 pip-audit -r requirements.txt
 ```
 
-В GitHub Actions (`.github/workflows/ci.yml`) на каждый PR и push в `main` запускаются ruff, pip-audit, тесты на SQLite и PostgreSQL 17, тесты интерфейса в headless Chrome, а также `npm audit` и сборка debug и release APK.
+В GitHub Actions (`.github/workflows/ci.yml`) на каждый PR и push в `main` запускаются ruff, pip-audit, тесты на SQLite и PostgreSQL 17, тесты интерфейса в headless Chrome, `npm audit` и сборка debug и release APK Capacitor, а также debug-сборка нативного Android-клиента.
 
 ## Переменные окружения
 
@@ -196,10 +196,29 @@ cd android
 
 APK появится в `capacitor/android/app/build/outputs/apk/debug/app-debug.apk`.
 
+## Android (Kotlin)
+
+Нативное приложение лежит в `android/` и ходит на тот же API, что веб-версия, с Bearer-токенами.
+
+- Application ID - `xyz.dalemdev.todolist`.
+- Базовый URL API задаётся при сборке в `android/app/build.gradle.kts` (`buildConfigField API_BASE_URL`). По умолчанию - `https://todo-api.dalemdev.xyz/`.
+- Гостевой режим: `POST /auth/guest` выдаёт токен, задачи создаются с `Authorization: Bearer`.
+- Вход и регистрация отправляют `X-Auth-Mode: token` и получают поле `token` в ответе вместо cookie.
+- Локальная офлайн-копия задач хранится в Room; синхронизация идёт через Retrofit.
+
+Сборка debug APK:
+
+```bash
+cd android
+./gradlew assembleDebug
+```
+
+APK появится в `android/app/build/outputs/apk/debug/app-debug.apk`.
+
 ## Структура
 
 - `app/main.py` - создание приложения FastAPI, middleware и обработчик ошибок.
-- `app/routers/` - маршруты: `pages.py` (главная страница и `/health`), `tasks.py` (задачи), `auth.py` (вход, регистрация и выход).
+- `app/routers/` - маршруты: `pages.py` (главная страница и `/health`), `tasks.py` (задачи), `auth.py` (вход, регистрация, гостевой токен и выход).
 - `app/requests.py` - разбор тела запроса для форм и JSON.
 - `app/task_store.py` - выборка, подсчёт и перенос задач владельца.
 - `app/templating.py` - шаблоны Jinja2 и версия статических файлов.
@@ -217,3 +236,4 @@ APK появится в `capacitor/android/app/build/outputs/apk/debug/app-debug
 - `.github/` - CI и Dependabot.
 - `Dockerfile` - production-образ для деплоя.
 - `capacitor/` - обёртка Capacitor для Android.
+- `android/` - нативный Kotlin-клиент для Android.
