@@ -34,6 +34,7 @@ def test_routers_expose_same_paths() -> None:
         ("/health", ("GET",)),
         ("/", ("GET",)),
         ("/auth/me", ("GET",)),
+        ("/auth/guest", ("POST",)),
         ("/auth/register", ("POST",)),
         ("/auth/login", ("POST",)),
         ("/auth/logout", ("POST",)),
@@ -47,6 +48,7 @@ def test_routers_expose_same_paths() -> None:
     assert {route.path for route in pages.router.routes} == {"/health", "/"}
     assert {route.path for route in auth.router.routes} == {
         "/auth/me",
+        "/auth/guest",
         "/auth/register",
         "/auth/login",
         "/auth/logout",

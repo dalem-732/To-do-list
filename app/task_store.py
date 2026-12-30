@@ -6,7 +6,13 @@ from fastapi import HTTPException, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.auth import guest_id_from_request, set_guest_cookie, user_from_request
+from app.auth import (
+    guest_id_from_request,
+    set_guest_cookie,
+    user_from_request,
+    uses_bearer,
+    wants_token,
+)
 from app.crypto import decrypt_text
 from app.models import Task, User
 from app.schemas import TaskOut
@@ -25,7 +31,10 @@ def owner(request: Request, db: Session) -> tuple[User | None, uuid.UUID | None]
     user = user_from_request(request, db)
     if user is not None:
         return user, None
-    return None, guest_id_from_request(request)
+    guest_id = guest_id_from_request(request)
+    if guest_id is None and uses_bearer(request):
+        raise HTTPException(status_code=401, detail="Токен недействителен.")
+    return None, guest_id
 
 
 def _owner_condition(user: User | None, guest_id: uuid.UUID | None):
@@ -96,5 +105,7 @@ def claim_guest_tasks(db: Session, request: Request, user: User) -> int:
 
 
 def remember_guest(response, request: Request, guest_id: uuid.UUID | None) -> None:
+    if wants_token(request):
+        return
     if guest_id is not None and guest_id_from_request(request) is None:
         set_guest_cookie(response, guest_id)
